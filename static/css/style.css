@@ -172,14 +172,14 @@ figcaption { margin-top: 8px; font-size: 0.92rem; color: var(--muted); line-heig
 
 .gsteps { list-style: none; margin: 0; padding: 0; counter-reset: g; border-top: 1.5px solid var(--ink); }
 .gsteps > li { counter-increment: g; border-bottom: 1px solid var(--rule); }
-.gsteps button {
+.gsteps > li > button {
   width: 100%; text-align: left; border: 0; background: transparent;
   padding: 12px 0; font: 700 1rem var(--mono);
   display: flex; gap: 12px; align-items: baseline;
 }
-.gsteps button::before { content: counter(g); font-weight: 400; font-size: 0.85rem; color: var(--muted); min-width: 1ch; }
-.gsteps li.on button { color: var(--ink); }
-.gsteps li.on button::after { content: ""; margin-left: auto; width: 10px; height: 10px; border-radius: 50%; background: var(--amber); align-self: center; }
+.gsteps > li > button::before { content: counter(g); font-weight: 400; font-size: 0.85rem; color: var(--muted); min-width: 1ch; }
+.gsteps > li.on > button { color: var(--ink); }
+.gsteps > li.on > button::after { content: ""; margin-left: auto; width: 10px; height: 10px; border-radius: 50%; background: var(--amber); align-self: center; }
 .gpanel { padding: 0 0 16px; }
 .gpanel img { aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid var(--rule); margin-bottom: 10px; }
 .gpanel p { margin: 0; font-size: 0.97rem; }
@@ -228,6 +228,10 @@ footer p { margin: 0; padding-top: 28px; border-top: 1.5px solid var(--ink); }
 
 /* The one-time measurement sits apart from the per-grasp steps: dashed, unnumbered, tagged "once". */
 .gsteps > li.once { counter-increment: none; border: 1.5px dashed var(--muted); border-top: 0; padding: 0 12px; margin-bottom: 10px; }
-.gsteps > li.once button::before { content: "\2731"; color: var(--amber); }
-.gsteps > li.once button em { font: 400 0.8rem var(--mono); color: var(--muted); font-style: normal; margin-left: 2px; }
-.gsteps > li.once button { flex-wrap: wrap; }
+.gsteps > li.once > button::before { content: "\2731"; color: var(--amber); }
+.gsteps > li.once > button em { font: 400 0.8rem var(--mono); color: var(--muted); font-style: normal; margin-left: 2px; }
+.gsteps > li.once > button { flex-wrap: wrap; }
+.gpanel video { aspect-ratio: 4 / 3; object-fit: cover; border: 1px solid var(--rule); margin-bottom: 10px; background: #000; }
+.gmedia { margin-bottom: 10px; }
+.gmedia video { margin-bottom: 0; }
+.gpanel img.lift { object-position: center 35%; }

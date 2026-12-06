@@ -174,19 +174,19 @@
           <div class="gpanel"><img src="static/images/wrist_1.jpg" alt="Wrist camera: the ball lined up, 71 px wide" loading="lazy">
           <p>Done once after we teach the hover and grasp poses, not on every grasp: small test moves of base, wrist and reach give a 3&times;3 table of how each one moves the ball's x, y and size (the image Jacobian). It's saved to a file; every pickup loads it. Re-teaching the poses means measuring again.</p></div></li>
         <li><button type="button" data-step="1" aria-expanded="false">Lean</button>
-          <div class="gpanel"><img src="static/images/pickup_1.jpg" alt="The Pupper leaning toward a ball by a wall, arm out" loading="lazy">
+          <div class="gpanel"><figure class="gmedia"><video data-loop autoplay muted loop playsinline preload="metadata" poster="static/videos/step_lean.jpg" aria-label="The Pupper lowers its front and brings the arm over the ball"><source src="static/videos/step_lean.mp4" type="video/mp4"></video></figure>
           <p>The lean policy lowers the front of the body; the arm moves to its taught hover pose with the ball in view.</p></div></li>
         <li><button type="button" data-step="2" aria-expanded="false">Center</button>
           <div class="gpanel"><img src="static/images/wrist_target.jpg" alt="Wrist camera: the ball's box and the target circle" loading="lazy">
           <p>Base and wrist put the ball where it sat in the taught view. The camera is mounted turned 90&deg;, so the base moves the ball up and down in the picture and the wrist moves it sideways.</p></div></li>
         <li><button type="button" data-step="3" aria-expanded="false">Approach</button>
-          <div class="gpanel"><img src="static/images/wrist_2.jpg" alt="Wrist camera: reaching in, the ball grows to 94 px" loading="lazy">
+          <div class="gpanel"><figure class="gmedia"><video data-loop autoplay muted loop playsinline preload="metadata" poster="static/videos/step_approach.jpg" aria-label="The arm reaches down toward the ball along the taught motion"><source src="static/videos/step_approach.mp4" type="video/mp4"></video></figure>
           <p>Every frame, the saved table turns the error into joint moves. Reach moves shoulder, elbow and wrist together along the taught motion, and only while the ball is lined up within 35&nbsp;px.</p></div></li>
         <li><button type="button" data-step="4" aria-expanded="false">Grasp</button>
-          <div class="gpanel"><img src="static/images/wrist_3.jpg" alt="Wrist camera: the ball at the claw, 130 px wide" loading="lazy">
+          <div class="gpanel"><figure class="gmedia"><video data-loop autoplay muted loop playsinline preload="metadata" poster="static/videos/step_grasp.jpg" aria-label="The claw comes down over the ball and closes around it"><source src="static/videos/step_grasp.mp4" type="video/mp4"></video></figure>
           <p>The claws close slowly. When the motor falls 5 units behind its target it is touching the ball: squeeze 3 more and stop. A ping pong ball crushes easily.</p></div></li>
         <li><button type="button" data-step="5" aria-expanded="false">Lift</button>
-          <div class="gpanel"><img src="static/images/lift_claw.jpg" alt="The claws closed on the ball at the floor, the arm starting to lift" loading="lazy">
+          <div class="gpanel"><img class="lift" src="static/images/lift_held.jpg" alt="The arm lifted with the ball held in the claw" loading="lazy">
           <p>Back up to hover height. If the ball still looks at least ~70% as big as at the grasp, it's held: stow the arm and carry it.</p></div></li>
       </ol>
     </div>
