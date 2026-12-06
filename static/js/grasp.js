@@ -50,7 +50,7 @@
     st = {
       phase: "idle", t: 0, hold: 0,
       u: [0, 0, 0],                       // pan, flex, reach
-      w: [bx == null ? 230 + Math.random() * 220 : bx, by == null ? 70 + Math.random() * 250 : by],   // between the open fingers
+      w: [bx == null ? 110 + Math.random() * 240 : bx, by == null ? 70 + Math.random() * 250 : by],   // left of the fixed jaw
       sGoal: S0, grip: 100, gripCmd: 100, contact: null, jRows: 0, held: null
     };
     render(); readout();
@@ -144,14 +144,16 @@
   // ---- drawing
   var R_GOAL = R0 * Math.exp(S_GOAL / 2);                 // ball radius at the taught grasp
   var TIP_Y = GOAL[1] - 48;                               // finger tips reach just above the ball's middle
-  // Gap between the fingers' inner edges (half width) for a gripper value: 100 = open, 40 = touching.
-  function gapFor(grip) { return R_GOAL + Math.max(0, grip - 40) / 60 * 58; }
+  // The SO-101 gripper has one fixed jaw (right, the ball comes up against it) and one moving jaw
+  // (left). Open, the moving jaw is swung out of the camera's view; it sweeps in as the gripper closes.
+  var LEFT_OPEN_X = -70, LEFT_TOUCH_X = GOAL[0] - R_GOAL;   // moving jaw's inner edge: open (off view) / touching
+  function leftEdge(grip) { return LEFT_TOUCH_X - Math.max(0, grip - 40) / 60 * (LEFT_TOUCH_X - LEFT_OPEN_X); }
 
-  function claws(half, squeeze) {   // two fingers rising from the bottom of the wrist view, around the grasp spot
+  function claws(grip, squeeze) {   // fingers rising from the bottom of the wrist view, around the grasp spot
     ctx.save();
     ctx.lineWidth = 2;
     [-1, 1].forEach(function (s) {
-      var ix = GOAL[0] + s * (half - squeeze);          // inner edge
+      var ix = s > 0 ? GOAL[0] + R_GOAL : leftEdge(grip) + squeeze;   // inner edge
       var ox = ix + s * 46;                               // outer edge at the tip
       var bx = ix + s * 120;                              // outer edge at the bottom (perspective: wider near the lens)
       var g = ctx.createLinearGradient(ix, 0, bx, 0);
@@ -201,9 +203,9 @@
     g.addColorStop(0, "#fffaf0"); g.addColorStop(0.75, "#f6e7d0"); g.addColorStop(1, "#d98c3a");
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f[0], f[1], r, 0, 2 * Math.PI); ctx.fill();
 
-    // claws: open until the grasp, then they close until they touch the ball and squeeze a little
+    // claws: the moving jaw stays out of view until the grasp, then sweeps in until it touches the ball
     var closing = st.phase === "grasp" || held;
-    claws(closing ? gapFor(st.grip) : gapFor(100), st.contact != null ? 3 : 0);
+    claws(closing ? st.grip : 100, st.contact != null ? 3 : 0);
 
     // detector box + steering line
     if (!held && st.phase !== "grasp") {
