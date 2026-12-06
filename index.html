@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pupper Plays Fetch</title>
+  <meta name="description" content="A Stanford Pupper v3 robot dog with an SO-101 arm on its back plays fetch: it watches you throw a ping pong ball, chases it, leans down, picks it up and brings it back.">
+  <meta property="og:title" content="Pupper Plays Fetch">
+  <meta property="og:description" content="A robot dog with an arm on its back that plays fetch. Stanford CS 123 final project.">
+  <meta property="og:image" content="https://pupper-fetch.github.io/static/videos/teaser.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero">
+  <div class="hero-text">
+    <p class="kicker">Stanford CS 123 final project</p>
+    <h1>Pupper<br>plays fetch</h1>
+    <p class="team">Howard Ji, Bowen Liu, Aarav Kothari, Darrow Hartman</p>
+    <p class="links">
+      <a class="button" href="https://github.com/Darrow8/pupper-final-project">Code</a>
+      <a class="button" href="static/slides.pdf">Slides</a>
+      <a class="button" href="#videos">Videos</a>
+    </p>
+  </div>
+  <figure class="hero-media">
+    <video autoplay muted loop playsinline poster="static/videos/teaser.jpg" aria-label="The Pupper leans down and picks a ping pong ball off the floor with its arm">
+      <source src="static/videos/teaser.mp4" type="video/mp4">
+    </video>
+  </figure>
+</header>
+
+<main id="main">
+  <section class="intro">
+    <p class="lede">
+      A Stanford Pupper v3 quadruped with an SO-101 robot arm on its back. It watches you throw a
+      ping pong ball, chases it, leans down and picks it up with its own arm, finds you again and
+      hands the ball back. With nobody around, it plays fetch by itself.
+    </p>
+    <dl class="onboard">
+      <div><dt>Brain</dt><dd>Raspberry Pi 5 with a Hailo-8L accelerator. Everything runs on the dog.</dd></div>
+      <div><dt>Eyes</dt><dd>A 220&deg; fisheye camera in the nose, and a camera on the gripper.</dd></div>
+      <div><dt>Arm</dt><dd>SO-101 follower arm on a 3D-printed saddle, powered from the dog's battery.</dd></div>
+      <div><dt>Legs</dt><dd>The course's walking policy, retrained in simulation to carry the arm.</dd></div>
+    </dl>
+  </section>
+
+  <section id="fsm">
+    <h2>One state machine, two games</h2>
+    <p>
+      A single state machine ticking at 10&nbsp;Hz runs every trick. In fetch, the dog walks up to
+      you and waits for the throw, finds the ball, picks it up and brings it back. In self-play it
+      skips the person and tosses the ball for itself.
+    </p>
+    <ol class="states" aria-label="States during fetch and self-play">
+      <li><span class="n">1</span>Approach and wait for the throw</li>
+      <li><span class="n">2</span>Find the ball</li>
+      <li class="hot"><span class="n">3</span>Pick up the ball</li>
+      <li class="fork">
+        <span><span class="n">4a</span>Return the ball <em>(fetch)</em></span>
+        <span><span class="n">4b</span>Throw the ball <em>(self-play)</em></span>
+      </li>
+    </ol>
+    <div class="strip" role="list">
+      <figure role="listitem"><img src="static/images/fsm_1.jpg" alt="Fisheye view: a person holds the ball, tracked by the detector" loading="lazy"><figcaption>Tracks the ball in your hand; a fast move is a throw.</figcaption></figure>
+      <figure role="listitem"><img src="static/images/fsm_2.jpg" alt="Fisheye view after the throw, the dog turning 90 degrees" loading="lazy"><figcaption>Turns toward the side the ball went.</figcaption></figure>
+      <figure role="listitem"><img src="static/images/fsm_3.jpg" alt="The ball on the floor, detected close up" loading="lazy"><figcaption>Walks up until the ball sits on a measured line.</figcaption></figure>
+      <figure role="listitem"><img src="static/images/fsm_4.jpg" alt="Several people detected with boxes" loading="lazy"><figcaption>Finds the thrower again by the colour of their clothes.</figcaption></figure>
+      <figure role="listitem"><img src="static/images/fsm_5.jpg" alt="Walking back to the person" loading="lazy"><figcaption>Walks back and hands the ball over.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="perception">
+    <h2>Seeing a 40&nbsp;mm ball</h2>
+    <div class="split">
+      <div class="prose">
+        <p>
+          Stock YOLO sees people fine but misses a ping pong ball a few metres away. We recorded
+          and labelled our own pictures (different distances, people and rooms, balls mid-air)
+          and fine-tuned YOLOv8 nano, compiled for the Hailo chip.
+        </p>
+        <p>
+          The same model runs on the main camera and on the wrist camera during the pickup. It
+          picks out the ball when it is under 10 pixels wide in the fisheye image.
+        </p>
+      </div>
+      <div class="pair">
+        <figure><img src="static/images/yolo_base.jpg" alt="Stock YOLO: a person is boxed, the ball about 4 feet away is missed" loading="lazy"><figcaption>Stock YOLOv8n: the ball ~4&nbsp;ft away goes unseen.</figcaption></figure>
+        <figure><img src="static/images/yolo_main.jpg" alt="Fine-tuned model: the distant ball is boxed" loading="lazy"><figcaption>Fine-tuned: the same ball, under 10&nbsp;px wide.</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="pickup">
+    <h2>Reaching the floor</h2>
+    <div class="split">
+      <div class="prose">
+        <p>
+          Standing, the arm stops 0.5&ndash;3&nbsp;cm short of the floor. A lean policy trained with
+          reinforcement learning in simulation (MuJoCo, mjlab) lowers the front of the body about
+          5.5&nbsp;cm and holds it steady while the arm works.
+        </p>
+        <p>
+          Then the wrist camera takes over: the arm steers until the ball sits where it sat in a
+          taught grasp, moves in, closes gently and lifts. Claws that can't close all the way mean
+          the ball is in them.
+        </p>
+      </div>
+      <figure><img src="static/images/wrist_target.jpg" alt="Wrist camera view: the ball's box and the target circle where the arm steers it" loading="lazy"><figcaption>Wrist camera: the arm steers the ball onto the target.</figcaption></figure>
+    </div>
+    <div class="trio">
+      <figure><img src="static/images/pickup_1.jpg" alt="The Pupper leaning toward a ball by a wall, arm reaching" loading="lazy"></figure>
+      <figure><img src="static/images/pickup_2.jpg" alt="The gripper closing on the ball at the floor" loading="lazy"></figure>
+      <figure><img src="static/images/pickup_3.jpg" alt="The Pupper walking back with the arm stowed" loading="lazy"></figure>
+    </div>
+    <figure class="wide"><img src="static/images/wrist_steps.jpg" alt="Three wrist camera frames as the claw closes in on the ball" loading="lazy"><figcaption>Lined up, moving in, at the claw.</figcaption></figure>
+  </section>
+
+  <section id="locomotion">
+    <h2>Walking with an arm on its back</h2>
+    <p>
+      The arm and its battery shift the dog's weight forward. We retrained the course's walking
+      policy in simulation carrying the arm, stowed or held out front, and pushed it around to make it robust.
+    </p>
+    <div class="pair">
+      <figure>
+        <video autoplay muted loop playsinline preload="metadata" poster="static/videos/sim_walk_1.jpg" aria-label="Simulated Pupper walking with the arm raised">
+          <source src="static/videos/sim_walk_1.mp4" type="video/mp4">
+        </video>
+        <figcaption>Arm out front.</figcaption>
+      </figure>
+      <figure>
+        <video autoplay muted loop playsinline preload="metadata" poster="static/videos/sim_walk_2.jpg" aria-label="Simulated Pupper walking with the arm stowed while being pushed">
+          <source src="static/videos/sim_walk_2.mp4" type="video/mp4">
+        </video>
+        <figcaption>Arm stowed, with pushes.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="videos">
+    <h2>Videos</h2>
+    <div class="videos">
+      <figure class="landscape">
+        <video controls preload="none" playsinline poster="static/videos/pickup_landscape.jpg">
+          <source src="static/videos/pickup_landscape.mp4" type="video/mp4">
+        </video>
+        <figcaption>Pickups by the wall, then a throw and a chase. 2&nbsp;min 20&nbsp;s.</figcaption>
+      </figure>
+      <figure class="portrait">
+        <video controls preload="none" playsinline poster="static/videos/pickup_vertical.jpg">
+          <source src="static/videos/pickup_vertical.mp4" type="video/mp4">
+        </video>
+        <figcaption>Finding and picking up the ball. 2&nbsp;min 29&nbsp;s.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="credits">
+    <h2>Credits</h2>
+    <p>
+      Built on the course's Pupper v3 software, Lab 5 (follow me) and Gemini Pupper. The arm uses
+      <a href="https://github.com/huggingface/lerobot">LeRobot</a>; simulation and RL use mjlab
+      (the course's pupper-mjlab). Thanks to the CS 123 teaching team.
+    </p>
+  </section>
+</main>
+
+<footer>
+  <p>Pupper Plays Fetch, Stanford CS 123, 2026. <a href="https://github.com/Darrow8/pupper-final-project">Source on GitHub</a>.</p>
+</footer>
+</body>
+</html>
