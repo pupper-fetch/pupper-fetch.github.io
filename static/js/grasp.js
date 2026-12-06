@@ -1,7 +1,8 @@
 // The grasp, step by step: tabs for the six steps (real pictures), and a simulated wrist camera
 // that runs the rules of so101_pickup/pick_ball.py with its gains (at 2x speed):
 //   center   base + wrist bring the ball to the hover point          (CENTER_KP 2/s, within 25 px for 0.5 s)
-//   measure  test moves of base, wrist, reach -> image Jacobian       (NUDGE 5 deg, 5 deg, 0.15)
+//   measure  ONCE per taught poses, not per grasp: test moves of base, wrist, reach -> image Jacobian
+//            (NUDGE 5 deg, 5 deg, 0.15), saved to pick_jacobian.json; every pickup loads it
 //   approach du = J^-1 (KP * error); the size goal ramps up only while lined up within 35 px
 //            (KP 1.5, 1.5, 0.8 /s; APPROACH_RATE 0.15 /s; MAX_RATE 20 deg/s, 20 deg/s, 0.12 /s)
 //   grasp    close at 25 units/s; motor 5 behind = contact; squeeze 3 more
@@ -21,7 +22,7 @@
   steps.forEach(function (li, k) {
     li.querySelector("button").addEventListener("click", function () { select(k); });
   });
-  select(0);
+  select(1);
 
   // ---- simulated wrist camera
   var sim = grasp.querySelector(".grasp-sim");
@@ -81,14 +82,14 @@
   var PHASE_TEXT = {
     idle: "Drag the ball anywhere, then run the pickup.",
     center: "Center: base and wrist bring the ball to the hover point.",
-    measure: "Measure: test moves of base, wrist and reach.",
-    approach: "Approach: moving in while lined up.",
+    measure: "Measuring the table (once, not every pickup): test moves of base, wrist and reach.",
+    approach: "Approach: the saved table turns the error into joint moves; moving in while lined up.",
     grasp: "Grasp: closing until the motor feels the ball.",
     lift: "Lift: back up, checking the ball is still there.",
     done: "Holding the ball.",
     lost: "Lost the ball: back to hover, try again."
   };
-  var PHASE_STEP = { idle: 0, center: 1, measure: 2, approach: 3, grasp: 4, lift: 5, done: 5 };
+  var PHASE_STEP = { measure: 0, idle: 1, center: 2, approach: 3, grasp: 4, lift: 5, done: 5 };
   function setPhase(p) {
     st.phase = p; st.t = 0; st.hold = 0;
     phaseEl.textContent = PHASE_TEXT[p];
@@ -104,14 +105,14 @@
       du = clipRate(du, dt);
       st.u[0] += du[0]; st.u[1] += du[1];
       st.hold = Math.hypot(ex, ey) < 25 ? st.hold + dt : 0;
-      if (st.hold > 0.5) setPhase("measure");
+      if (st.hold > 0.5) { st.sGoal = feat()[2]; setPhase("approach"); }   // the saved table: no test moves
     } else if (st.phase === "measure") {
-      // three nudges, 0.6 s each: pan, flex, reach out and back
-      var k = Math.floor(st.t / 0.6), frac = (st.t % 0.6) / 0.6, nudge = [5, 5, 0.15];
+      // three nudges, 1.2 s each: pan, flex, reach out and back
+      var k = Math.floor(st.t / 1.2), frac = (st.t % 1.2) / 1.2, nudge = [5, 5, 0.15];
       st.nudge = [0, 0, 0];
       if (k < 3) st.nudge[k] = nudge[k] * Math.sin(Math.PI * frac);
       st.jRows = Math.min(3, k);
-      if (k >= 3) { st.nudge = [0, 0, 0]; st.sGoal = feat()[2]; setPhase("approach"); }
+      if (k >= 3) { st.nudge = [0, 0, 0]; setPhase("idle"); phaseEl.textContent = "Table measured and saved. Every pickup reuses it: run the pickup."; }
     } else if (st.phase === "approach") {
       var lined = Math.hypot(GOAL[0] - f[0], GOAL[1] - f[1]) < 35;
       if (lined) st.sGoal = Math.min(S_GOAL, st.sGoal + 0.15 * dt);
@@ -217,7 +218,7 @@
     // label
     ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(12, 12, 250, 30);
     ctx.fillStyle = "#fff"; ctx.font = "bold 16px 'Space Mono', monospace";
-    var label = { idle: "READY", center: "1 CENTER", measure: "2 MEASURE " + st.jRows + "/3", approach: "3 APPROACH", grasp: "4 GRASP", lift: "5 LIFT", done: "HOLDING", lost: "LOST" }[st.phase];
+    var label = { idle: "READY", center: "CENTER", measure: "MEASURE (ONCE) " + st.jRows + "/3", approach: "APPROACH", grasp: "GRASP", lift: "LIFT", done: "HOLDING", lost: "LOST" }[st.phase];
     ctx.fillText(label, 22, 33);
   }
 
@@ -234,7 +235,7 @@
     var dt = Math.min(0.05, (ts - last) / 1000) * SPEED;
     last = ts;
     update(dt); render(); readout();
-    if (st.phase === "done" || st.phase === "lost" || st.phase === "idle") { raf = null; runBtn.textContent = "Run again"; return; }
+    if (st.phase === "done" || st.phase === "lost" || st.phase === "idle") { raf = null; runBtn.textContent = st.phase === "idle" ? "Run the pickup" : "Run again"; return; }
     raf = requestAnimationFrame(loop);
   }
 
@@ -245,6 +246,13 @@
     reset(keep && keep[0], keep && keep[1]);
     setPhase("center");
     runBtn.textContent = "Restart";
+    last = null; raf = requestAnimationFrame(loop);
+  });
+  sim.querySelector(".g-measure").addEventListener("click", function () {
+    if (raf) { cancelAnimationFrame(raf); raf = null; }
+    reset(st.w[0], st.w[1]);
+    setPhase("measure");
+    runBtn.textContent = "Run the pickup";
     last = null; raf = requestAnimationFrame(loop);
   });
   sim.querySelector(".g-reset").addEventListener("click", function () {

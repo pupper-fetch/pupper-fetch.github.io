@@ -158,6 +158,7 @@
         <div class="grasp-controls">
           <button type="button" class="g-run">Run the pickup</button>
           <button type="button" class="g-reset">Move the ball</button>
+          <button type="button" class="g-measure">Measure the table (once)</button>
           <span class="g-phase" aria-live="polite">Drag the ball anywhere, then run the pickup.</span>
         </div>
         <dl class="readout">
@@ -166,21 +167,21 @@
           <div><dt>Reach</dt><dd data-r="reach">0.00</dd></div>
           <div><dt>Gripper</dt><dd data-r="grip">100</dd></div>
         </dl>
-        <p class="hint">A simulation of the real controller's rules and gains (2&times; speed). Try dragging the ball while it moves in.</p>
+        <p class="hint">A simulation of the real controller's rules and gains (2&times; speed). Each pickup uses the saved table; the measurement button shows the one-time test moves. Try dragging the ball while it moves in.</p>
       </div>
       <ol class="gsteps">
-        <li><button type="button" data-step="0" aria-expanded="true">Lean</button>
+        <li class="once"><button type="button" data-step="0" aria-expanded="false">Measure the table <em>once, before any pickup</em></button>
+          <div class="gpanel"><img src="static/images/wrist_1.jpg" alt="Wrist camera: the ball lined up, 71 px wide" loading="lazy">
+          <p>Done once after we teach the hover and grasp poses, not on every grasp: small test moves of base, wrist and reach give a 3&times;3 table of how each one moves the ball's x, y and size (the image Jacobian). It's saved to a file; every pickup loads it. Re-teaching the poses means measuring again.</p></div></li>
+        <li><button type="button" data-step="1" aria-expanded="false">Lean</button>
           <div class="gpanel"><img src="static/images/pickup_1.jpg" alt="The Pupper leaning toward a ball by a wall, arm out" loading="lazy">
           <p>The lean policy lowers the front of the body; the arm moves to its taught hover pose with the ball in view.</p></div></li>
-        <li><button type="button" data-step="1" aria-expanded="false">Center</button>
+        <li><button type="button" data-step="2" aria-expanded="false">Center</button>
           <div class="gpanel"><img src="static/images/wrist_target.jpg" alt="Wrist camera: the ball's box and the target circle" loading="lazy">
           <p>Base and wrist put the ball where it sat in the taught view. The camera is mounted turned 90&deg;, so the base moves the ball up and down in the picture and the wrist moves it sideways.</p></div></li>
-        <li><button type="button" data-step="2" aria-expanded="false">Measure</button>
-          <div class="gpanel"><img src="static/images/wrist_1.jpg" alt="Wrist camera: the ball lined up, 71 px wide" loading="lazy">
-          <p>Small test moves of base, wrist and reach give a 3&times;3 table of how each one moves the ball's x, y and size (the image Jacobian).</p></div></li>
         <li><button type="button" data-step="3" aria-expanded="false">Approach</button>
           <div class="gpanel"><img src="static/images/wrist_2.jpg" alt="Wrist camera: reaching in, the ball grows to 94 px" loading="lazy">
-          <p>Every frame, the table turns the error into joint moves. Reach moves shoulder, elbow and wrist together along the taught motion, and only while the ball is lined up within 35&nbsp;px.</p></div></li>
+          <p>Every frame, the saved table turns the error into joint moves. Reach moves shoulder, elbow and wrist together along the taught motion, and only while the ball is lined up within 35&nbsp;px.</p></div></li>
         <li><button type="button" data-step="4" aria-expanded="false">Grasp</button>
           <div class="gpanel"><img src="static/images/wrist_3.jpg" alt="Wrist camera: the ball at the claw, 130 px wide" loading="lazy">
           <p>The claws close slowly. When the motor falls 5 units behind its target it is touching the ball: squeeze 3 more and stop. A ping pong ball crushes easily.</p></div></li>

@@ -225,3 +225,9 @@ footer p { margin: 0; padding-top: 28px; border-top: 1.5px solid var(--ink); }
   .lede { font-size: 1.15rem; }
 }
 @media (prefers-reduced-motion: reduce) { .states button, .reel-thumb img { transition: none; } }
+
+/* The one-time measurement sits apart from the per-grasp steps: dashed, unnumbered, tagged "once". */
+.gsteps > li.once { counter-increment: none; border: 1.5px dashed var(--muted); border-top: 0; padding: 0 12px; margin-bottom: 10px; }
+.gsteps > li.once button::before { content: "\2731"; color: var(--amber); }
+.gsteps > li.once button em { font: 400 0.8rem var(--mono); color: var(--muted); font-style: normal; margin-left: 2px; }
+.gsteps > li.once button { flex-wrap: wrap; }
