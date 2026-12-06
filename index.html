@@ -215,19 +215,39 @@
 
   <section id="videos">
     <h2>Videos</h2>
-    <div class="videos">
-      <figure class="landscape">
-        <video controls preload="none" playsinline poster="static/videos/pickup_landscape.jpg" aria-label="Full video: pickups by the wall, then a throw and a chase">
-          <source src="static/videos/pickup_landscape.mp4" type="video/mp4">
-        </video>
-        <figcaption>Pickups by the wall, then a throw and a chase. 2&nbsp;min 20&nbsp;s.</figcaption>
-      </figure>
-      <figure class="portrait">
-        <video controls preload="none" playsinline poster="static/videos/pickup_vertical.jpg" aria-label="Full video: finding and picking up the ball">
-          <source src="static/videos/pickup_vertical.mp4" type="video/mp4">
-        </video>
-        <figcaption>Finding and picking up the ball. 2&nbsp;min 29&nbsp;s.</figcaption>
-      </figure>
+    <div class="reel" aria-roledescription="carousel" aria-label="Videos">
+      <div class="reel-items">
+        <figure class="reel-item">
+          <video controls preload="none" playsinline poster="static/videos/pickup_landscape.jpg" aria-label="Full video: pickups by the wall, then a throw and a chase">
+            <source src="static/videos/pickup_landscape.mp4" type="video/mp4">
+          </video>
+          <figcaption><strong>Pickups by the wall, then a throw and a chase</strong> <span>2&nbsp;min 20 s</span></figcaption>
+        </figure>
+        <figure class="reel-item">
+          <video controls preload="none" playsinline poster="static/videos/pickup_vertical.jpg" aria-label="Full video: finding the ball and picking it up">
+            <source src="static/videos/pickup_vertical.mp4" type="video/mp4">
+          </video>
+          <figcaption><strong>Finding the ball and picking it up</strong> <span>2&nbsp;min 29 s</span></figcaption>
+        </figure>
+        <figure class="reel-item">
+          <video controls preload="none" playsinline poster="static/videos/teaser.jpg" aria-label="Sped up: walk to the ball, grab it, lift it, head back">
+            <source src="static/videos/teaser.mp4" type="video/mp4">
+          </video>
+          <figcaption><strong>One fetch, sped up 3.5&times;</strong> <span>13&nbsp;s</span></figcaption>
+        </figure>
+        <figure class="reel-item">
+          <video controls preload="none" playsinline poster="static/videos/sim_walk_1.jpg" aria-label="Simulated Pupper walking with the arm out front">
+            <source src="static/videos/sim_walk_1.mp4" type="video/mp4">
+          </video>
+          <figcaption><strong>Simulation: walking with the arm out front</strong> <span>39&nbsp;s</span></figcaption>
+        </figure>
+        <figure class="reel-item">
+          <video controls preload="none" playsinline poster="static/videos/sim_walk_2.jpg" aria-label="Simulated Pupper walking with the arm stowed while being pushed">
+            <source src="static/videos/sim_walk_2.mp4" type="video/mp4">
+          </video>
+          <figcaption><strong>Simulation: arm stowed, with pushes</strong> <span>39&nbsp;s</span></figcaption>
+        </figure>
+      </div>
     </div>
   </section>
 
@@ -247,5 +267,6 @@
 <script src="static/js/loops.js"></script>
 <script src="static/js/fsm.js"></script>
 <script src="static/js/grasp.js"></script>
+<script src="static/js/reel.js"></script>
 </body>
 </html>
