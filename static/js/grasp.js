@@ -35,7 +35,7 @@
   sim.querySelectorAll("[data-r]").forEach(function (el) { out[el.getAttribute("data-r")] = el; });
 
   var SPEED = 2;
-  var HOVER_PT = [450, 200], GOAL = [450, 150];           // pick_ball CENTER_POINT, + GOAL_SHIFT_PX
+  var HOVER_PT = [340, 220], GOAL = [340, 170];           // pick_ball CENTER_POINT + GOAL_SHIFT_PX (shifted to the middle of this view)
   var S0 = 0, S_GOAL = 1.8;                               // log size at hover / at the taught grasp
   var R0 = 30;                                            // ball radius (px) at hover
   // How the camera sees the controls (the camera is turned 90 deg: base -> up/down, wrist -> sideways).
@@ -49,7 +49,7 @@
     st = {
       phase: "idle", t: 0, hold: 0,
       u: [0, 0, 0],                       // pan, flex, reach
-      w: [bx == null ? 170 + Math.random() * 300 : bx, by == null ? 110 + Math.random() * 200 : by],
+      w: [bx == null ? 230 + Math.random() * 220 : bx, by == null ? 70 + Math.random() * 250 : by],   // between the open fingers
       sGoal: S0, grip: 100, gripCmd: 100, contact: null, jRows: 0, held: null
     };
     render(); readout();
@@ -133,29 +133,41 @@
     } else if (st.phase === "lift") {
       st.liftT = Math.min(1, st.t / 1.5);
       if (st.t > 1.7) {
-        var shrink = 0.25;                                // held ball looks a bit smaller from hover height
-        setPhase(shrink <= 0.35 ? "done" : "lost");
+        // pick_ball's check: a held ball still looks at least ~70% as big as at the grasp (log size within 0.35).
+        // Here it rides in the claws, so it keeps its size.
+        setPhase(S_GOAL - S_GOAL <= 0.35 ? "done" : "lost");
       }
     }
   }
 
   // ---- drawing
-  function claws(close) {   // two claws from the bottom-left, like the real wrist view
+  var R_GOAL = R0 * Math.exp(S_GOAL / 2);                 // ball radius at the taught grasp
+  var TIP_Y = GOAL[1] - 48;                               // finger tips reach just above the ball's middle
+  // Gap between the fingers' inner edges (half width) for a gripper value: 100 = open, 40 = touching.
+  function gapFor(grip) { return R_GOAL + Math.max(0, grip - 40) / 60 * 58; }
+
+  function claws(half, squeeze) {   // two fingers rising from the bottom of the wrist view, around the grasp spot
     ctx.save();
-    ctx.fillStyle = "#e0b090";
-    ctx.strokeStyle = "#a9785a";
     ctx.lineWidth = 2;
-    var gap = 70 * close;
-    [[-1, 0], [1, 0]].forEach(function (s) {
+    [-1, 1].forEach(function (s) {
+      var ix = GOAL[0] + s * (half - squeeze);          // inner edge
+      var ox = ix + s * 46;                               // outer edge at the tip
+      var bx = ix + s * 120;                              // outer edge at the bottom (perspective: wider near the lens)
+      var g = ctx.createLinearGradient(ix, 0, bx, 0);
+      g.addColorStop(0, "#f2c6a2"); g.addColorStop(1, "#c98f69");
+      ctx.fillStyle = g; ctx.strokeStyle = "#9c6b4e";
       ctx.beginPath();
-      var cx = GOAL[0] + s[0] * (40 + gap), base = H + 10;
-      // tips lean toward the middle: the inner tip sits higher
-      var outer = s[0] < 0 ? [cx - 16, 262] : [cx + 16, 262], inner = s[0] < 0 ? [cx + 12, 246] : [cx - 12, 246];
-      ctx.moveTo(cx - 34, base);
-      if (s[0] < 0) { ctx.lineTo(outer[0], outer[1]); ctx.lineTo(inner[0], inner[1]); }
-      else { ctx.lineTo(inner[0], inner[1]); ctx.lineTo(outer[0], outer[1]); }
-      ctx.lineTo(cx + 34, base);
+      ctx.moveTo(ix + s * 6, H + 4);
+      ctx.lineTo(ix, TIP_Y + 18);
+      ctx.quadraticCurveTo(ix, TIP_Y, ix + s * 14, TIP_Y);
+      ctx.lineTo(ox, TIP_Y + 8);
+      ctx.lineTo(bx, H + 4);
       ctx.closePath(); ctx.fill(); ctx.stroke();
+      // mounting holes, like the printed claw
+      ctx.fillStyle = "rgba(90,55,35,0.55)";
+      for (var k = 0; k < 3; k++) {
+        ctx.beginPath(); ctx.arc(ix + s * (24 + k * 6), TIP_Y + 70 + k * 58, 4, 0, 2 * Math.PI); ctx.fill();
+      }
     });
     ctx.restore();
   }
@@ -163,15 +175,18 @@
     var u = st.u.slice();
     if (st.nudge) u = u.map(function (v, i) { return v + st.nudge[i]; });
     var f = feat(u), r = radius(f[2]);
-    if (st.phase === "lift" || st.phase === "done") { f = [GOAL[0], GOAL[1], S_GOAL - 0.25 * (st.liftT || 1)]; r = radius(f[2]); }
+    var held = st.phase === "lift" || st.phase === "done";
+    if (held) { f = [GOAL[0], GOAL[1], S_GOAL]; r = R_GOAL; }      // in the claws: it moves with the camera
+    var lift = held ? (st.liftT == null ? 1 : st.liftT) : 0;
 
     // carpet
     ctx.fillStyle = "#26231f"; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = "rgba(255,255,255,0.05)"; ctx.lineWidth = 1;
-    var off = (u[0] * 9 + u[1] * 6) % 24;
+    var off = (u[0] * 9 + u[1] * 6 + lift * 160) % 24;
     for (var i = -H; i < W + H; i += 24) { ctx.beginPath(); ctx.moveTo(i + off, 0); ctx.lineTo(i + off - H * 0.6, H); ctx.stroke(); }
     ctx.strokeStyle = "rgba(200,60,50,0.55)"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(120 + u[1] * 14, 0); ctx.quadraticCurveTo(160 + u[1] * 14, H / 2, 90 + u[1] * 14, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(120 + u[1] * 14, -lift * 200); ctx.quadraticCurveTo(160 + u[1] * 14, H / 2 - lift * 200, 90 + u[1] * 14, H - lift * 200); ctx.stroke();
+    if (lift) { ctx.fillStyle = "rgba(0,0,0," + (0.35 * lift) + ")"; ctx.fillRect(0, 0, W, H); }   // the floor drops away
 
     // targets
     var tgt = st.phase === "center" || st.phase === "idle" ? HOVER_PT : GOAL;
@@ -185,12 +200,12 @@
     g.addColorStop(0, "#fffaf0"); g.addColorStop(0.75, "#f6e7d0"); g.addColorStop(1, "#d98c3a");
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f[0], f[1], r, 0, 2 * Math.PI); ctx.fill();
 
-    // claws
-    var close = st.phase === "grasp" || st.phase === "lift" || st.phase === "done" ? (st.grip / 100) : 1;
-    claws(close);
+    // claws: open until the grasp, then they close until they touch the ball and squeeze a little
+    var closing = st.phase === "grasp" || held;
+    claws(closing ? gapFor(st.grip) : gapFor(100), st.contact != null ? 3 : 0);
 
     // detector box + steering line
-    if (st.phase !== "lift" && st.phase !== "done") {
+    if (!held && st.phase !== "grasp") {
       ctx.strokeStyle = "#4cd07d"; ctx.lineWidth = 2;
       ctx.strokeRect(f[0] - r - 4, f[1] - r - 4, 2 * r + 8, 2 * r + 8);
       ctx.fillStyle = "#4cd07d"; ctx.font = "bold 15px 'Space Mono', monospace";
