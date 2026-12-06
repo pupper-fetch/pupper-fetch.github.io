@@ -6,6 +6,7 @@ a looping video lacks muted+playsinline (no autoplay on iPhones), a video with c
 download on page load (no preload="none"), a video has no poster, or a section is missing.
 """
 import os
+import subprocess
 import sys
 from html.parser import HTMLParser
 from urllib.parse import urlparse
@@ -43,6 +44,23 @@ class Page(HTMLParser):
             self._video = None
 
 
+def exists_exact(path):
+    """True only if every path component matches on disk with the same case (Pages is case-sensitive)."""
+    rel = os.path.relpath(path, ROOT)
+    cur = ROOT
+    for part in rel.split(os.sep):
+        if part not in os.listdir(cur):
+            return False
+        cur = os.path.join(cur, part)
+    return os.path.isfile(cur)
+
+
+def has_audio(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries",
+                          "stream=index", "-of", "csv=p=0", path], capture_output=True, text=True)
+    return bool(out.stdout.strip())
+
+
 def local_path(ref):
     u = urlparse(ref)
     if u.scheme or ref.startswith(("#", "//", "mailto:")):
@@ -62,8 +80,13 @@ def main():
 
     for ref in page.refs:
         p = local_path(ref)
-        if p and not os.path.exists(p):
-            errors.append(f"missing file: {ref}")
+        if p and not exists_exact(p):
+            errors.append(f"missing file (or wrong case): {ref}")
+        if ref.startswith("#") and len(ref) > 1 and ref[1:] not in page.ids:
+            errors.append(f"link to missing id: {ref}")
+
+    if page.videos and "static/js/loops.js" not in page.refs:
+        errors.append("static/js/loops.js not included (pause buttons, reduced motion)")
 
     for missing in sorted(SECTIONS - page.ids):
         errors.append(f"missing section id: {missing}")
@@ -79,9 +102,15 @@ def main():
             errors.append(f"autoplay video needs muted + playsinline: {name}")
         if "controls" in a and a.get("preload") != "none":
             errors.append(f'video with controls needs preload="none": {name}')
+        if loop and "data-loop" not in a:
+            errors.append(f"autoplay video needs data-loop (pause button + reduced motion): {name}")
+        if not loop and not a.get("aria-label"):
+            errors.append(f"video needs aria-label: {name}")
         budget = MAX_LOOP if loop else MAX_FULL_VIDEO
         for s in v["sources"]:
             p = local_path(s)
+            if p and os.path.exists(p) and has_audio(p):
+                errors.append(f"{s}: has an audio track (strip it: the page never needs sound)")
             if p and os.path.exists(p) and os.path.getsize(p) > budget:
                 errors.append(f"{s}: {os.path.getsize(p) / MB:.1f} MB > {budget / MB:.0f} MB")
 

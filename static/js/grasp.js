@@ -1,0 +1,273 @@
+// The grasp, step by step: tabs for the six steps (real pictures), and a simulated wrist camera
+// that runs the rules of so101_pickup/pick_ball.py with its gains (at 2x speed):
+//   center   base + wrist bring the ball to the hover point          (CENTER_KP 2/s, within 25 px for 0.5 s)
+//   measure  test moves of base, wrist, reach -> image Jacobian       (NUDGE 5 deg, 5 deg, 0.15)
+//   approach du = J^-1 (KP * error); the size goal ramps up only while lined up within 35 px
+//            (KP 1.5, 1.5, 0.8 /s; APPROACH_RATE 0.15 /s; MAX_RATE 20 deg/s, 20 deg/s, 0.12 /s)
+//   grasp    close at 25 units/s; motor 5 behind = contact; squeeze 3 more
+//   lift     back toward hover; held if the ball still looks >= ~70% as big
+(function () {
+  // ---- step tabs
+  var steps = document.querySelectorAll(".gsteps > li");
+  var grasp = document.querySelector(".grasp");
+  if (!grasp) return;
+  grasp.classList.add("js");
+  function select(i) {
+    steps.forEach(function (li, k) {
+      li.classList.toggle("on", k === i);
+      li.querySelector("button").setAttribute("aria-expanded", k === i ? "true" : "false");
+    });
+  }
+  steps.forEach(function (li, k) {
+    li.querySelector("button").addEventListener("click", function () { select(k); });
+  });
+  select(0);
+
+  // ---- simulated wrist camera
+  var sim = grasp.querySelector(".grasp-sim");
+  var canvas = sim && sim.querySelector("canvas");
+  if (!canvas || !canvas.getContext) return;
+  sim.hidden = false;
+  var ctx = canvas.getContext("2d");
+  var W = canvas.width, H = canvas.height;
+  var phaseEl = sim.querySelector(".g-phase");
+  var out = {};
+  sim.querySelectorAll("[data-r]").forEach(function (el) { out[el.getAttribute("data-r")] = el; });
+
+  var SPEED = 2;
+  var HOVER_PT = [450, 200], GOAL = [450, 150];           // pick_ball CENTER_POINT, + GOAL_SHIFT_PX
+  var S0 = 0, S_GOAL = 1.8;                               // log size at hover / at the taught grasp
+  var R0 = 30;                                            // ball radius (px) at hover
+  // How the camera sees the controls (the camera is turned 90 deg: base -> up/down, wrist -> sideways).
+  var J = [[1.5, 16, -40],    // x  per (pan deg, flex deg, reach)
+           [-16, 1.0, 60],    // y
+           [0, 0, S_GOAL]];   // log size
+  var KP = [1.5, 1.5, 0.8], SCALE = [100, 100, 0.25], MAXR = [20, 20, 0.12];
+
+  var st;
+  function reset(bx, by) {
+    st = {
+      phase: "idle", t: 0, hold: 0,
+      u: [0, 0, 0],                       // pan, flex, reach
+      w: [bx == null ? 170 + Math.random() * 300 : bx, by == null ? 110 + Math.random() * 200 : by],
+      sGoal: S0, grip: 100, gripCmd: 100, contact: null, jRows: 0, held: null
+    };
+    render(); readout();
+  }
+
+  function feat(u) {
+    u = u || st.u;
+    return [st.w[0] + J[0][0] * u[0] + J[0][1] * u[1] + J[0][2] * u[2],
+            st.w[1] + J[1][0] * u[0] + J[1][1] * u[1] + J[1][2] * u[2],
+            S0 + J[2][2] * u[2]];
+  }
+  function radius(s) { return R0 * Math.exp(s / 2); }   // log area -> radius
+
+  function solve3(A, b) {   // Cramer's rule, A 3x3
+    function det(m) {
+      return m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
+    }
+    var d = det(A), x = [];
+    for (var c = 0; c < 3; c++) {
+      var m = A.map(function (row, r) { return row.map(function (v, k) { return k === c ? b[r] : v; }); });
+      x.push(det(m) / d);
+    }
+    return x;
+  }
+  function clipRate(du, dt) {
+    return du.map(function (v, i) { var m = MAXR[i] * dt; return Math.max(-m, Math.min(m, v)); });
+  }
+
+  var PHASE_TEXT = {
+    idle: "Drag the ball anywhere, then run the pickup.",
+    center: "Center: base and wrist bring the ball to the hover point.",
+    measure: "Measure: test moves of base, wrist and reach.",
+    approach: "Approach: moving in while lined up.",
+    grasp: "Grasp: closing until the motor feels the ball.",
+    lift: "Lift: back up, checking the ball is still there.",
+    done: "Holding the ball.",
+    lost: "Lost the ball: back to hover, try again."
+  };
+  var PHASE_STEP = { idle: 0, center: 1, measure: 2, approach: 3, grasp: 4, lift: 5, done: 5 };
+  function setPhase(p) {
+    st.phase = p; st.t = 0; st.hold = 0;
+    phaseEl.textContent = PHASE_TEXT[p];
+    if (p in PHASE_STEP) select(PHASE_STEP[p]);
+  }
+
+  function update(dt) {
+    st.t += dt;
+    var f = feat(), du;
+    if (st.phase === "center") {
+      var ex = HOVER_PT[0] - f[0], ey = HOVER_PT[1] - f[1];
+      du = solve3([[J[0][0], J[0][1], 0], [J[1][0], J[1][1], 0], [0, 0, 1]], [2.0 * ex * dt, 2.0 * ey * dt, 0]);
+      du = clipRate(du, dt);
+      st.u[0] += du[0]; st.u[1] += du[1];
+      st.hold = Math.hypot(ex, ey) < 25 ? st.hold + dt : 0;
+      if (st.hold > 0.5) setPhase("measure");
+    } else if (st.phase === "measure") {
+      // three nudges, 0.6 s each: pan, flex, reach out and back
+      var k = Math.floor(st.t / 0.6), frac = (st.t % 0.6) / 0.6, nudge = [5, 5, 0.15];
+      st.nudge = [0, 0, 0];
+      if (k < 3) st.nudge[k] = nudge[k] * Math.sin(Math.PI * frac);
+      st.jRows = Math.min(3, k);
+      if (k >= 3) { st.nudge = [0, 0, 0]; st.sGoal = feat()[2]; setPhase("approach"); }
+    } else if (st.phase === "approach") {
+      var lined = Math.hypot(GOAL[0] - f[0], GOAL[1] - f[1]) < 35;
+      if (lined) st.sGoal = Math.min(S_GOAL, st.sGoal + 0.15 * dt);
+      var e = [(GOAL[0] - f[0]) / SCALE[0], (GOAL[1] - f[1]) / SCALE[1], (st.sGoal - f[2]) / SCALE[2]];
+      var df = e.map(function (v, i) { return KP[i] * v * SCALE[i] * dt; });
+      du = clipRate(solve3(J, df), dt);
+      st.u = st.u.map(function (v, i) { return v + du[i]; });
+      st.u[2] = Math.max(-0.3, Math.min(1.35, st.u[2]));
+      f = feat();
+      var ok = Math.abs(GOAL[0] - f[0]) < 15 && Math.abs(GOAL[1] - f[1]) < 15 && Math.abs(S_GOAL - f[2]) < 0.07;
+      st.hold = ok ? st.hold + dt : 0;
+      if (st.hold > 0.4) setPhase("grasp");
+    } else if (st.phase === "grasp") {
+      var touch = 40;                                     // gripper value where the claws meet the ball
+      st.gripCmd -= 25 * dt;
+      st.grip = Math.max(st.gripCmd, touch);              // the ball stops the motor
+      if (st.contact == null && st.grip - st.gripCmd >= 5) st.contact = st.grip;
+      if (st.contact != null && st.gripCmd <= st.contact - 3 - 5) { st.gripCmd = st.contact - 3; st.held = true; setPhase("lift"); }
+    } else if (st.phase === "lift") {
+      st.liftT = Math.min(1, st.t / 1.5);
+      if (st.t > 1.7) {
+        var shrink = 0.25;                                // held ball looks a bit smaller from hover height
+        setPhase(shrink <= 0.35 ? "done" : "lost");
+      }
+    }
+  }
+
+  // ---- drawing
+  function claws(close) {   // two claws from the bottom-left, like the real wrist view
+    ctx.save();
+    ctx.fillStyle = "#e0b090";
+    ctx.strokeStyle = "#a9785a";
+    ctx.lineWidth = 2;
+    var gap = 70 * close;
+    [[-1, 0], [1, 0]].forEach(function (s) {
+      ctx.beginPath();
+      var cx = GOAL[0] + s[0] * (40 + gap), base = H + 10;
+      // tips lean toward the middle: the inner tip sits higher
+      var outer = s[0] < 0 ? [cx - 16, 262] : [cx + 16, 262], inner = s[0] < 0 ? [cx + 12, 246] : [cx - 12, 246];
+      ctx.moveTo(cx - 34, base);
+      if (s[0] < 0) { ctx.lineTo(outer[0], outer[1]); ctx.lineTo(inner[0], inner[1]); }
+      else { ctx.lineTo(inner[0], inner[1]); ctx.lineTo(outer[0], outer[1]); }
+      ctx.lineTo(cx + 34, base);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    });
+    ctx.restore();
+  }
+  function render() {
+    var u = st.u.slice();
+    if (st.nudge) u = u.map(function (v, i) { return v + st.nudge[i]; });
+    var f = feat(u), r = radius(f[2]);
+    if (st.phase === "lift" || st.phase === "done") { f = [GOAL[0], GOAL[1], S_GOAL - 0.25 * (st.liftT || 1)]; r = radius(f[2]); }
+
+    // carpet
+    ctx.fillStyle = "#26231f"; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(255,255,255,0.05)"; ctx.lineWidth = 1;
+    var off = (u[0] * 9 + u[1] * 6) % 24;
+    for (var i = -H; i < W + H; i += 24) { ctx.beginPath(); ctx.moveTo(i + off, 0); ctx.lineTo(i + off - H * 0.6, H); ctx.stroke(); }
+    ctx.strokeStyle = "rgba(200,60,50,0.55)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(120 + u[1] * 14, 0); ctx.quadraticCurveTo(160 + u[1] * 14, H / 2, 90 + u[1] * 14, H); ctx.stroke();
+
+    // targets
+    var tgt = st.phase === "center" || st.phase === "idle" ? HOVER_PT : GOAL;
+    ctx.setLineDash([6, 6]); ctx.strokeStyle = "#5ec8f0"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(tgt[0], tgt[1], st.phase === "approach" ? radius(st.sGoal) : 22, 0, 2 * Math.PI); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.moveTo(tgt[0] - 9, tgt[1]); ctx.lineTo(tgt[0] + 9, tgt[1]); ctx.moveTo(tgt[0], tgt[1] - 9); ctx.lineTo(tgt[0], tgt[1] + 9); ctx.stroke();
+
+    // ball
+    var g = ctx.createRadialGradient(f[0] - r * 0.3, f[1] - r * 0.3, r * 0.1, f[0], f[1], r);
+    g.addColorStop(0, "#fffaf0"); g.addColorStop(0.75, "#f6e7d0"); g.addColorStop(1, "#d98c3a");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f[0], f[1], r, 0, 2 * Math.PI); ctx.fill();
+
+    // claws
+    var close = st.phase === "grasp" || st.phase === "lift" || st.phase === "done" ? (st.grip / 100) : 1;
+    claws(close);
+
+    // detector box + steering line
+    if (st.phase !== "lift" && st.phase !== "done") {
+      ctx.strokeStyle = "#4cd07d"; ctx.lineWidth = 2;
+      ctx.strokeRect(f[0] - r - 4, f[1] - r - 4, 2 * r + 8, 2 * r + 8);
+      ctx.fillStyle = "#4cd07d"; ctx.font = "bold 15px 'Space Mono', monospace";
+      ctx.fillText("ball " + Math.round(2 * r) + " px", f[0] - r - 4, f[1] - r - 10);
+      ctx.strokeStyle = "#e39b14";
+      ctx.beginPath(); ctx.moveTo(f[0], f[1]); ctx.lineTo(tgt[0], tgt[1]); ctx.stroke();
+    }
+
+    // label
+    ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(12, 12, 250, 30);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 16px 'Space Mono', monospace";
+    var label = { idle: "READY", center: "1 CENTER", measure: "2 MEASURE " + st.jRows + "/3", approach: "3 APPROACH", grasp: "4 GRASP", lift: "5 LIFT", done: "HOLDING", lost: "LOST" }[st.phase];
+    ctx.fillText(label, 22, 33);
+  }
+
+  function readout() {
+    out.pan.textContent = st.u[0].toFixed(1) + "°";
+    out.flex.textContent = st.u[1].toFixed(1) + "°";
+    out.reach.textContent = st.u[2].toFixed(2);
+    out.grip.textContent = Math.round(st.grip) + (st.contact != null ? " (touching)" : "");
+  }
+
+  var last = null, raf = null;
+  function loop(ts) {
+    if (last == null) last = ts;
+    var dt = Math.min(0.05, (ts - last) / 1000) * SPEED;
+    last = ts;
+    update(dt); render(); readout();
+    if (st.phase === "done" || st.phase === "lost" || st.phase === "idle") { raf = null; runBtn.textContent = "Run again"; return; }
+    raf = requestAnimationFrame(loop);
+  }
+
+  var runBtn = sim.querySelector(".g-run");
+  runBtn.addEventListener("click", function () {
+    if (raf) { cancelAnimationFrame(raf); raf = null; }
+    var keep = st.phase === "idle" ? st.w.slice() : null;
+    reset(keep && keep[0], keep && keep[1]);
+    setPhase("center");
+    runBtn.textContent = "Restart";
+    last = null; raf = requestAnimationFrame(loop);
+  });
+  sim.querySelector(".g-reset").addEventListener("click", function () {
+    if (raf) { cancelAnimationFrame(raf); raf = null; }
+    reset(); setPhase("idle"); runBtn.textContent = "Run the pickup";
+  });
+
+  // ---- drag the ball (moves the ball on the floor; the controller has to follow)
+  var dragging = false;
+  function pos(ev) {
+    var b = canvas.getBoundingClientRect();
+    return [(ev.clientX - b.left) * W / b.width, (ev.clientY - b.top) * H / b.height];
+  }
+  canvas.addEventListener("pointerdown", function (ev) {
+    if (["grasp", "lift", "done"].indexOf(st.phase) >= 0) return;
+    var p = pos(ev), f = feat();
+    if (Math.hypot(p[0] - f[0], p[1] - f[1]) > radius(f[2]) + 30) return;
+    dragging = true; canvas.setPointerCapture(ev.pointerId); ev.preventDefault();
+  });
+  canvas.addEventListener("pointermove", function (ev) {
+    if (!dragging) return;
+    var p = pos(ev), f = feat();
+    p[0] = Math.max(20, Math.min(W - 20, p[0])); p[1] = Math.max(20, Math.min(H - 20, p[1]));
+    st.w[0] += p[0] - f[0]; st.w[1] += p[1] - f[1];
+    if (!raf) render();
+  });
+  ["pointerup", "pointercancel"].forEach(function (n) { canvas.addEventListener(n, function () { dragging = false; }); });
+
+  // keyboard: arrows move the ball when the canvas has focus
+  canvas.tabIndex = 0;
+  canvas.addEventListener("keydown", function (ev) {
+    var d = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[ev.key];
+    if (!d || ["grasp", "lift", "done"].indexOf(st.phase) >= 0) return;
+    st.w[0] += d[0]; st.w[1] += d[1]; ev.preventDefault();
+    if (!raf) render();
+  });
+
+  reset();
+  setPhase("idle");
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (!raf) render(); });
+})();

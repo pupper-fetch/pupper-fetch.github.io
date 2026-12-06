@@ -28,7 +28,7 @@
     </p>
   </div>
   <figure class="hero-media">
-    <video autoplay muted loop playsinline poster="static/videos/teaser.jpg" aria-label="The Pupper leans down and picks a ping pong ball off the floor with its arm">
+    <video data-loop autoplay muted loop playsinline poster="static/videos/teaser.jpg" aria-label="The Pupper leans down and picks a ping pong ball off the floor with its arm">
       <source src="static/videos/teaser.mp4" type="video/mp4">
     </video>
   </figure>
@@ -54,23 +54,68 @@
     <p>
       A single state machine ticking at 10&nbsp;Hz runs every trick. In fetch, the dog walks up to
       you and waits for the throw, finds the ball, picks it up and brings it back. In self-play it
-      skips the person and tosses the ball for itself.
+      skips the person and throws the ball for itself. Pick a game, then click a state.
     </p>
-    <ol class="states" aria-label="States during fetch and self-play">
-      <li><span class="n">1</span>Approach and wait for the throw</li>
-      <li><span class="n">2</span>Find the ball</li>
-      <li class="hot"><span class="n">3</span>Pick up the ball</li>
-      <li class="fork">
-        <span><span class="n">4a</span>Return the ball <em>(fetch)</em></span>
-        <span><span class="n">4b</span>Throw the ball <em>(self-play)</em></span>
-      </li>
-    </ol>
-    <div class="strip" role="list">
-      <figure role="listitem"><img src="static/images/fsm_1.jpg" alt="Fisheye view: a person holds the ball, tracked by the detector" loading="lazy"><figcaption>Tracks the ball in your hand; a fast move is a throw.</figcaption></figure>
-      <figure role="listitem"><img src="static/images/fsm_2.jpg" alt="Fisheye view after the throw, the dog turning 90 degrees" loading="lazy"><figcaption>Turns toward the side the ball went.</figcaption></figure>
-      <figure role="listitem"><img src="static/images/fsm_3.jpg" alt="The ball on the floor, detected close up" loading="lazy"><figcaption>Walks up until the ball sits on a measured line.</figcaption></figure>
-      <figure role="listitem"><img src="static/images/fsm_4.jpg" alt="Several people detected with boxes" loading="lazy"><figcaption>Finds the thrower again by the colour of their clothes.</figcaption></figure>
-      <figure role="listitem"><img src="static/images/fsm_5.jpg" alt="Walking back to the person" loading="lazy"><figcaption>Walks back and hands the ball over.</figcaption></figure>
+    <div class="fsm" data-mode="fetch">
+      <div class="fsm-bar">
+        <div class="mode" role="group" aria-label="Game">
+          <button type="button" data-mode="fetch" aria-pressed="true">Fetch</button>
+          <button type="button" data-mode="play" aria-pressed="false">Self-play</button>
+        </div>
+        <button type="button" class="fsm-play" hidden>Play through</button>
+      </div>
+      <ol class="states" aria-label="States">
+        <li data-modes="fetch"><button type="button" data-state="s1"><span class="n">1</span>Approach and wait for the throw</button></li>
+        <li data-modes="fetch play"><button type="button" data-state="s2"><span class="n">2</span>Find the ball</button></li>
+        <li data-modes="fetch play"><button type="button" data-state="s3"><span class="n">3</span>Pick up the ball</button></li>
+        <li class="fork">
+          <button type="button" data-state="s4a" data-modes="fetch"><span class="n">4a</span>Return the ball <em>then back to 1</em></button>
+          <span class="or">or</span>
+          <button type="button" data-state="s4b" data-modes="play"><span class="n">4b</span>Throw the ball <em>then back to 2</em></button>
+        </li>
+      </ol>
+      <div class="panels" aria-live="polite">
+        <article class="panel" id="s1">
+          <img src="static/images/fsm_1.jpg" alt="Fisheye view: a person holds the ball, boxed by the ball detector" loading="lazy">
+          <div>
+            <h3><span class="n">1</span>Approach and wait for the throw</h3>
+            <p>Finds you with stock YOLO, walks up, then watches the ball in your hand with the fine-tuned model.</p>
+            <p class="next"><strong>Moves on when</strong> the ball moves fast out of your box, or a fast ball vanishes: that's a throw.</p>
+          </div>
+        </article>
+        <article class="panel" id="s2">
+          <img src="static/images/fsm_2.jpg" alt="Fisheye view right after the throw, the dog turning toward it" loading="lazy">
+          <div>
+            <h3><span class="n">2</span>Find the ball</h3>
+            <p>Turns toward the side the ball went and searches. Then walks up, steering by the ball's left/right offset in the fisheye picture.</p>
+            <p class="next"><strong>Moves on when</strong> the bottom of the ball's box reaches a measured line (lower in the picture is closer) and the arm has it in view.</p>
+          </div>
+        </article>
+        <article class="panel" id="s3">
+          <img src="static/images/fsm_3.jpg" alt="The ball on the floor in front of the dog, detected close up" loading="lazy">
+          <div>
+            <h3><span class="n">3</span>Pick up the ball</h3>
+            <p>Leans down and lets the wrist camera guide the grasp (<a href="#pickup">step by step below</a>). Two tries from hover; then it stands, walks back to the ball and tries again.</p>
+            <p class="next"><strong>Moves on when</strong> the claws can't close all the way: the ball is in them.</p>
+          </div>
+        </article>
+        <article class="panel" id="s4a">
+          <img src="static/images/fsm_4.jpg" alt="Fisheye view with several people boxed" loading="lazy">
+          <div>
+            <h3><span class="n">4a</span>Return the ball <em>(fetch)</em></h3>
+            <p>Finds the thrower again among several people by the colour of their clothes, waves, walks up and holds the ball out.</p>
+            <p class="next"><strong>Moves on when</strong> you take it: a tug on the claws opens them. Back to 1.</p>
+          </div>
+        </article>
+        <article class="panel" id="s4b">
+          <img src="static/images/hero.jpg" alt="The Pupper with its arm raised over the ball" loading="lazy">
+          <div>
+            <h3><span class="n">4b</span>Throw the ball <em>(self-play)</em></h3>
+            <p>Swings the arm from a taught wind-up pose in 0.4&nbsp;s and opens the claws 90% of the way through the swing.</p>
+            <p class="next"><strong>Moves on when</strong> the ball is away. Back to 2: go find it.</p>
+          </div>
+        </article>
+      </div>
     </div>
   </section>
 
@@ -79,7 +124,7 @@
     <div class="split">
       <div class="prose">
         <p>
-          Stock YOLO sees people fine but misses a ping pong ball a few metres away. We recorded
+          Stock YOLO sees people fine but misses a ping pong ball only about 4 feet away. We recorded
           and labelled our own pictures (different distances, people and rooms, balls mid-air)
           and fine-tuned YOLOv8 nano, compiled for the Hailo chip.
         </p>
@@ -96,28 +141,54 @@
   </section>
 
   <section id="pickup">
-    <h2>Reaching the floor</h2>
-    <div class="split">
-      <div class="prose">
-        <p>
-          Standing, the arm stops 0.5&ndash;3&nbsp;cm short of the floor. A lean policy trained with
-          reinforcement learning in simulation (MuJoCo, mjlab) lowers the front of the body about
-          5.5&nbsp;cm and holds it steady while the arm works.
-        </p>
-        <p>
-          Then the wrist camera takes over: the arm steers until the ball sits where it sat in a
-          taught grasp, moves in, closes gently and lifts. Claws that can't close all the way mean
-          the ball is in them.
-        </p>
+    <h2>Reaching the floor and grabbing the ball</h2>
+    <p>
+      Standing, the arm stops 0.5&ndash;3&nbsp;cm short of the floor. A lean policy trained with
+      reinforcement learning in simulation (MuJoCo, mjlab) lowers the front of the body about
+      5.5&nbsp;cm and holds it steady while the arm works. Then the camera on the gripper guides the grasp.
+    </p>
+    <p>
+      A ball looks the same from every side, so three numbers pin down where it is: its x and y in
+      the wrist picture and how big it looks. When all three match what the camera saw at a grasp
+      we taught once by hand, the claws are around the ball.
+    </p>
+    <div class="grasp">
+      <div class="grasp-sim" hidden>
+        <canvas width="640" height="480" aria-label="Simulated wrist camera view: drag the ball, then run the pickup"></canvas>
+        <div class="grasp-controls">
+          <button type="button" class="g-run">Run the pickup</button>
+          <button type="button" class="g-reset">Move the ball</button>
+          <span class="g-phase" aria-live="polite">Drag the ball anywhere, then run the pickup.</span>
+        </div>
+        <dl class="readout">
+          <div><dt>Base</dt><dd data-r="pan">0.0&deg;</dd></div>
+          <div><dt>Wrist</dt><dd data-r="flex">0.0&deg;</dd></div>
+          <div><dt>Reach</dt><dd data-r="reach">0.00</dd></div>
+          <div><dt>Gripper</dt><dd data-r="grip">100</dd></div>
+        </dl>
+        <p class="hint">A simulation of the real controller's rules and gains (2&times; speed). Try dragging the ball while it moves in.</p>
       </div>
-      <figure><img src="static/images/wrist_target.jpg" alt="Wrist camera view: the ball's box and the target circle where the arm steers it" loading="lazy"><figcaption>Wrist camera: the arm steers the ball onto the target.</figcaption></figure>
+      <ol class="gsteps">
+        <li><button type="button" data-step="0" aria-expanded="true">Lean</button>
+          <div class="gpanel"><img src="static/images/pickup_1.jpg" alt="The Pupper leaning toward a ball by a wall, arm out" loading="lazy">
+          <p>The lean policy lowers the front of the body; the arm moves to its taught hover pose with the ball in view.</p></div></li>
+        <li><button type="button" data-step="1" aria-expanded="false">Center</button>
+          <div class="gpanel"><img src="static/images/wrist_target.jpg" alt="Wrist camera: the ball's box and the target circle" loading="lazy">
+          <p>Base and wrist put the ball where it sat in the taught view. The camera is mounted turned 90&deg;, so the base moves the ball up and down in the picture and the wrist moves it sideways.</p></div></li>
+        <li><button type="button" data-step="2" aria-expanded="false">Measure</button>
+          <div class="gpanel"><img src="static/images/wrist_1.jpg" alt="Wrist camera: the ball lined up, 71 px wide" loading="lazy">
+          <p>Small test moves of base, wrist and reach give a 3&times;3 table of how each one moves the ball's x, y and size (the image Jacobian).</p></div></li>
+        <li><button type="button" data-step="3" aria-expanded="false">Approach</button>
+          <div class="gpanel"><img src="static/images/wrist_2.jpg" alt="Wrist camera: reaching in, the ball grows to 94 px" loading="lazy">
+          <p>Every frame, the table turns the error into joint moves. Reach moves shoulder, elbow and wrist together along the taught motion, and only while the ball is lined up within 35&nbsp;px.</p></div></li>
+        <li><button type="button" data-step="4" aria-expanded="false">Grasp</button>
+          <div class="gpanel"><img src="static/images/wrist_3.jpg" alt="Wrist camera: the ball at the claw, 130 px wide" loading="lazy">
+          <p>The claws close slowly. When the motor falls 5 units behind its target it is touching the ball: squeeze 3 more and stop. A ping pong ball crushes easily.</p></div></li>
+        <li><button type="button" data-step="5" aria-expanded="false">Lift</button>
+          <div class="gpanel"><img src="static/images/pickup_3.jpg" alt="The Pupper walking back with the ball in its claws" loading="lazy">
+          <p>Back up to hover height. If the ball still looks at least ~70% as big as at the grasp, it's held: stow the arm and carry it.</p></div></li>
+      </ol>
     </div>
-    <div class="trio">
-      <figure><img src="static/images/pickup_1.jpg" alt="The Pupper leaning toward a ball by a wall, arm reaching" loading="lazy"></figure>
-      <figure><img src="static/images/pickup_2.jpg" alt="The gripper closing on the ball at the floor" loading="lazy"></figure>
-      <figure><img src="static/images/pickup_3.jpg" alt="The Pupper walking back with the arm stowed" loading="lazy"></figure>
-    </div>
-    <figure class="wide"><img src="static/images/wrist_steps.jpg" alt="Three wrist camera frames as the claw closes in on the ball" loading="lazy"><figcaption>Lined up, moving in, at the claw.</figcaption></figure>
   </section>
 
   <section id="locomotion">
@@ -128,13 +199,13 @@
     </p>
     <div class="pair">
       <figure>
-        <video autoplay muted loop playsinline preload="metadata" poster="static/videos/sim_walk_1.jpg" aria-label="Simulated Pupper walking with the arm raised">
+        <video data-loop autoplay muted loop playsinline preload="metadata" poster="static/videos/sim_walk_1.jpg" aria-label="Simulated Pupper walking with the arm raised">
           <source src="static/videos/sim_walk_1.mp4" type="video/mp4">
         </video>
         <figcaption>Arm out front.</figcaption>
       </figure>
       <figure>
-        <video autoplay muted loop playsinline preload="metadata" poster="static/videos/sim_walk_2.jpg" aria-label="Simulated Pupper walking with the arm stowed while being pushed">
+        <video data-loop autoplay muted loop playsinline preload="metadata" poster="static/videos/sim_walk_2.jpg" aria-label="Simulated Pupper walking with the arm stowed while being pushed">
           <source src="static/videos/sim_walk_2.mp4" type="video/mp4">
         </video>
         <figcaption>Arm stowed, with pushes.</figcaption>
@@ -146,13 +217,13 @@
     <h2>Videos</h2>
     <div class="videos">
       <figure class="landscape">
-        <video controls preload="none" playsinline poster="static/videos/pickup_landscape.jpg">
+        <video controls preload="none" playsinline poster="static/videos/pickup_landscape.jpg" aria-label="Full video: pickups by the wall, then a throw and a chase">
           <source src="static/videos/pickup_landscape.mp4" type="video/mp4">
         </video>
         <figcaption>Pickups by the wall, then a throw and a chase. 2&nbsp;min 20&nbsp;s.</figcaption>
       </figure>
       <figure class="portrait">
-        <video controls preload="none" playsinline poster="static/videos/pickup_vertical.jpg">
+        <video controls preload="none" playsinline poster="static/videos/pickup_vertical.jpg" aria-label="Full video: finding and picking up the ball">
           <source src="static/videos/pickup_vertical.mp4" type="video/mp4">
         </video>
         <figcaption>Finding and picking up the ball. 2&nbsp;min 29&nbsp;s.</figcaption>
@@ -173,5 +244,8 @@
 <footer>
   <p>Pupper Plays Fetch, Stanford CS 123, 2026. <a href="https://github.com/Darrow8/pupper-final-project">Source on GitHub</a>.</p>
 </footer>
+<script src="static/js/loops.js"></script>
+<script src="static/js/fsm.js"></script>
+<script src="static/js/grasp.js"></script>
 </body>
 </html>
